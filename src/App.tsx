@@ -16,7 +16,7 @@ const NAV = [
   { k: 'wallet', he: 'הזמנות', icon: WalletIcon },
   { k: 'more', he: 'עוד', icon: Menu },
 ];
-const SUB: Record<string, () => React.ReactElement> = { checklist: Checklist, food: Food, budget: Budget, shopping: Shopping, tips: Tips, emergency: Emergency, journal: Journal, assistant: Assistant, settings: Settings };
+const SUB: Record<string, () => React.ReactElement> = { checklist: Checklist, food: Food, budget: Budget, shopping: Shopping, tips: Tips, emergency: Emergency, journal: Journal, assistant: Assistant, setup: Settings };
 
 function useHash() {
   const [h, setH] = useState(() => location.hash.slice(1) || 'home');
@@ -57,6 +57,7 @@ function Shell() {
       </aside>
 
       <main className="mx-auto w-full max-w-2xl px-4 pt-4 pb-[calc(96px+env(safe-area-inset-bottom))] md:pb-10">
+        {import.meta.env.VITE_DEMO && <div className="mb-3 rounded-2xl bg-gold/20 px-3 py-2 text-xs text-[#5c4520]">גרסת דמו: שינויים נשמרים רק בדפדפן הזה. המדריך האישי, Madrid Mate, הסנכרון, אריחי המפה וההורדות פעילים רק באפליקציה האמיתית.</div>}
         {(!online || route !== 'home') && (
           <div className="mb-2 flex items-center justify-between pt-[env(safe-area-inset-top)] text-xs text-charcoal/55 md:hidden dark:text-cream/55">
             {route in SUB ? <a href="#more" className="flex items-center gap-1 py-1 text-sm text-forest dark:text-gold"><ChevronRight size={16} /> עוד</a> : <span />}
@@ -82,8 +83,8 @@ function Shell() {
 
 function SyncBadge({ sync, online }: { sync: string; online: boolean }) {
   if (!online) return <span className="flex items-center gap-1 text-burgundy"><WifiOff size={13} /> אופליין – הכול נשמר במכשיר</span>;
-  if (sync === 'local') return <a href="#settings" className="flex items-center gap-1"><CloudOff size={13} /> מצב מקומי</a>;
-  if (sync === 'error') return <a href="#settings" className="flex items-center gap-1 text-burgundy"><CloudOff size={13} /> שגיאת סנכרון</a>;
+  if (sync === 'local') return <a href="#setup" className="flex items-center gap-1"><CloudOff size={13} /> מצב מקומי</a>;
+  if (sync === 'error') return <a href="#setup" className="flex items-center gap-1 text-burgundy"><CloudOff size={13} /> שגיאת סנכרון</a>;
   return <span className="flex items-center gap-1">{sync === 'syncing' ? <Loader2 size={13} className="animate-spin" /> : <Cloud size={13} />} {sync === 'syncing' ? 'מסנכרן' : 'מסונכרן'}</span>;
 }
 

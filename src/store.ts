@@ -70,13 +70,19 @@ export const useStore = create<S>((set, get) => {
     sync: 'local',
     async init() {
       let data: { trips: Record<string, Trip>; activeId: string; settings: Settings } | undefined;
-      try { data = await idbGet(KEY); } catch { /* storage unavailable */ }
+      let timedOut = false;
+      try {
+        data = await Promise.race([
+          idbGet(KEY),
+          new Promise<undefined>((r) => setTimeout(() => { timedOut = true; r(undefined); }, 4000)),
+        ]);
+      } catch { /* storage unavailable */ }
       if (!data || !Object.keys(data.trips ?? {}).length) {
         const t = madridTrip();
         data = { trips: { [t.id]: t }, activeId: t.id, settings: get().settings };
       }
       set({ ready: true, trips: data.trips, activeId: data.activeId, settings: { ...get().settings, ...data.settings }, sync: data.settings?.cloud ? 'syncing' : 'local' });
-      save();
+      if (!timedOut) save(); // never overwrite saved data if storage was just slow
       if (get().settings.cloud) get().pull();
       window.addEventListener('online', () => get().settings.cloud && get().pull());
       document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && get().settings.cloud && get().pull());

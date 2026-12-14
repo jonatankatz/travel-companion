@@ -18,7 +18,7 @@ export default function More() {
     { href: '#journal', icon: BookHeart, he: 'יומן מסע' },
     { href: '#tips', icon: Lightbulb, he: 'טיפים' },
     { href: '#emergency', icon: Phone, he: 'חירום' },
-    { href: '#settings', icon: SettingsIcon, he: 'הגדרות, סנכרון וגיבוי', sub: 'טיולים נוספים, ייצוא וייבוא' },
+    { href: '#setup', icon: SettingsIcon, he: 'הגדרות, סנכרון וגיבוי', sub: 'טיולים נוספים, ייצוא וייבוא' },
   ];
   return (
     <div className="fade-up">
