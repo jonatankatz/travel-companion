@@ -31,7 +31,7 @@ npm run build
 ## Deploy (Vercel)
 1. Import this GitHub repo in Vercel (framework: Vite, defaults are fine).
 2. Storage → Marketplace → **Upstash for Redis** → connect to the project (adds `KV_REST_API_URL` / `KV_REST_API_TOKEN`).
-3. Settings → Environment Variables: `TRIP_PASSCODE` and `ANTHROPIC_API_KEY`.
+3. Settings → Environment Variables: `TRIP_PASSCODE`, `ANTHROPIC_API_KEY` and `VITE_CARTO_KEY` (map tiles).
 4. Redeploy. Open the site on both phones → More → Settings → enter the passcode → enable sync → Add to Home Screen.
 
 ## Adding a trip

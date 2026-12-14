@@ -7,6 +7,12 @@ import { useTrip } from '../store';
 import { CAT } from './ui';
 import { renderToStaticMarkup } from 'react-dom/server';
 
+// CARTO basemap key is browser-visible by design (tiles load in the browser). Set VITE_CARTO_KEY in Vercel.
+const CARTO_KEY = import.meta.env.VITE_CARTO_KEY as string | undefined;
+const TILE_URL = CARTO_KEY
+  ? `https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(CARTO_KEY)}`
+  : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+
 const iconCache = new Map<string, L.DivIcon>();
 function pin(color: string, Icon: typeof CAT.other.icon, key: string, done?: boolean) {
   const k = key + (done ? 'd' : '');
@@ -47,7 +53,7 @@ export function TripMap({ activities, places = [], height = '50dvh', onSelect, s
     <div className={full ? 'fixed inset-0 z-[900] bg-cream p-2 pt-[max(env(safe-area-inset-top),8px)] dark:bg-[#0f1714]' : 'relative'}>
       <div className="relative" style={{ height: full ? '100%' : height }}>
         <MapContainer center={[40.4168, -3.7038]} zoom={14} className="size-full" zoomControl={false}>
-          <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>' url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png" />
+          <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>' url={TILE_URL} />
           <Fit pts={fitPts.length ? fitPts : [[40.4168, -3.7038]]} />
           <Resize dep={full} />
           {trip.home.lat != null && <Marker position={[trip.home.lat, trip.home.lng!]} icon={homeIcon}><Popup>{trip.home.name}<br />{trip.home.address}</Popup></Marker>}
