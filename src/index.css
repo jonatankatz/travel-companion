@@ -1,0 +1,39 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-forest: #173D34;
+  --color-burgundy: #762D3A;
+  --color-cream: #F8F5EF;
+  --color-gold: #C4A36B;
+  --color-charcoal: #202824;
+  --color-sage: #A8B9AB;
+  --font-sans: "Heebo", "Inter", system-ui, sans-serif;
+  --font-serif: "Playfair Display", Georgia, serif;
+}
+
+html, body { background: var(--color-cream); color: var(--color-charcoal); -webkit-tap-highlight-color: transparent; overflow-x: clip; }
+.dark body, html.dark { background: #0f1714; color: #ECE7DD; }
+body { font-family: var(--font-sans); }
+.pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 0px); }
+.pt-safe { padding-top: env(safe-area-inset-top); }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+@utility card { @apply rounded-3xl bg-white shadow-[0_1px_2px_rgba(0,0,0,.04),0_8px_24px_-12px_rgba(23,61,52,.18)] dark:bg-[#18221e]; }
+@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-2xl px-4 min-h-11 font-medium transition active:scale-[.97] disabled:opacity-50; }
+@utility btn-primary { @apply inline-flex items-center justify-center gap-2 rounded-2xl px-4 min-h-11 font-medium transition active:scale-[.97] disabled:opacity-50 bg-forest text-cream; }
+@utility btn-ghost { @apply inline-flex items-center justify-center gap-2 rounded-2xl px-4 min-h-11 font-medium transition active:scale-[.97] disabled:opacity-50 bg-forest/5 text-forest dark:bg-white/10 dark:text-cream; }
+@utility btn-danger { @apply inline-flex items-center justify-center gap-2 rounded-2xl px-4 min-h-11 font-medium transition active:scale-[.97] disabled:opacity-50 bg-burgundy/10 text-burgundy; }
+@utility input { @apply w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-base outline-none focus:border-forest focus:ring-2 focus:ring-forest/20 dark:bg-white/5 dark:border-white/15; }
+@utility label { @apply mb-1 block text-xs font-medium text-charcoal/60 dark:text-cream/60; }
+.leaflet-container { font-family: var(--font-sans); border-radius: 1.5rem; }
+.prose-he h2 { @apply mt-4 mb-1 text-lg font-semibold text-forest dark:text-gold; }
+.prose-he h3 { @apply mt-3 mb-1 font-semibold; }
+.prose-he p { @apply my-2 leading-relaxed; }
+.prose-he ul { @apply my-2 list-disc ps-5; }
+.prose-he a { @apply text-burgundy underline break-all; }
+@keyframes fadeup { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+.fade-up { animation: fadeup .35s ease both; }
+@media (prefers-reduced-motion: reduce) { .fade-up { animation: none } }
