@@ -1,7 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { guard, json } from './_lib.js';
 
-export const config = { maxDuration: 120 };
 
 const LENGTH: Record<string, string> = {
   quick: 'הסבר קצר של כ-30 שניות הקראה (80–110 מילים).',
