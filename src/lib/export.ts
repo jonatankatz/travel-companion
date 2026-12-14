@@ -17,7 +17,7 @@ export function exportItineraryText(t: Trip) {
 }
 
 export function expensesCsv(t: Trip) {
-  const rows = [['date', 'title', 'category', 'amount', 'currency', 'payer', 'prepaid', 'notes']];
-  for (const e of t.expenses) rows.push([e.date, e.title, e.category, String(e.amount), e.currency, e.payer, e.prepaid ? 'yes' : '', e.notes ?? '']);
+  const rows = [['date', 'title', 'category', 'amount', 'currency', 'payer', 'shared', 'prepaid', 'notes']];
+  for (const e of t.expenses) rows.push([e.date, e.title, e.category, String(e.amount), e.currency, e.payer, e.shared ? 'yes' : '', e.prepaid ? 'yes' : '', e.notes ?? '']);
   return '﻿' + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
 }

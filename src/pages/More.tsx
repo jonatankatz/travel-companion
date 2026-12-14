@@ -117,13 +117,20 @@ export function Budget() {
   const trip = useTrip();
   const update = useStore((s) => s.update);
   const today = nowParts(trip.timezone).date;
-  const blank = (): Expense => ({ id: newId('exp'), date: trip.days.some((d) => d.date === today) ? today : trip.startDate, title: '', amount: 0, currency: 'EUR', category: 'מסעדות', payer: trip.travelers[0] ?? '' });
-  const [e, setE] = useState<Expense>(blank);
+  const blank = (): Expense => ({ id: newId('exp'), date: trip.days.some((d) => d.date === today) ? today : trip.startDate, title: '', amount: 0, currency: 'EUR', category: 'מסעדות', payer: e?.payer ?? trip.travelers[0] ?? '', shared: true });
+  const [e, setE] = useState<Expense>(() => ({ id: newId('exp'), date: trip.days.some((d) => d.date === today) ? today : trip.startDate, title: '', amount: 0, currency: 'EUR', category: 'מסעדות', payer: trip.travelers[0] ?? '', shared: true }));
   const eur = (x: Expense) => (x.currency === 'EUR' ? x.amount : trip.ilsRate ? x.amount / trip.ilsRate : 0);
   const total = trip.expenses.reduce((s, x) => s + eur(x), 0);
   const byCat = EXP_CATS.map((c) => [c, trip.expenses.filter((x) => x.category === c).reduce((s, x) => s + eur(x), 0)] as const).filter(([, v]) => v > 0);
   const byDay = trip.days.map((d) => [d.date, trip.expenses.filter((x) => x.date === d.date).reduce((s, x) => s + eur(x), 0)] as const);
   const byPayer = trip.travelers.map((p) => [p, trip.expenses.filter((x) => x.payer === p).reduce((s, x) => s + eur(x), 0)] as const);
+  // Settle-up: shared expenses are split equally between all travelers.
+  const sharedList = trip.expenses.filter((x) => x.shared && trip.travelers.includes(x.payer));
+  const n = Math.max(1, trip.travelers.length);
+  const net = trip.travelers.map((p) => [p, sharedList.reduce((s, x) => s + (x.payer === p ? eur(x) : 0) - eur(x) / n, 0)] as const);
+  const creditor = [...net].sort((a, b) => b[1] - a[1])[0];
+  const debtor = [...net].sort((a, b) => a[1] - b[1])[0];
+  const ilsMissing = sharedList.some((x) => x.currency === 'ILS') && !trip.ilsRate;
   const max = Math.max(1, ...byDay.map(([, v]) => v), trip.budgetPerDay ?? 0);
   const editing = trip.expenses.some((x) => x.id === e.id);
   return (
@@ -135,14 +142,31 @@ export function Budget() {
           <input className="input w-24" type="number" inputMode="decimal" step="0.01" placeholder="סכום" value={e.amount || ''} onChange={(x) => setE({ ...e, amount: Number(x.target.value) })} />
           <select className="input w-20" value={e.currency} onChange={(x) => setE({ ...e, currency: x.target.value as Expense['currency'] })}><option>EUR</option><option>ILS</option></select>
         </div>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="flex items-center gap-2 text-sm">
+          <span className="shrink-0 text-charcoal/60 dark:text-cream/60">שולם על ידי</span>
+          {trip.travelers.map((p) => <button type="button" key={p} onClick={() => setE({ ...e, payer: p })} className={`btn min-h-9 flex-1 px-3 text-sm ${e.payer === p ? 'bg-forest text-cream' : 'bg-forest/5'}`}>{p}</button>)}
+        </div>
+        <div className="grid grid-cols-2 gap-2">
           <select className="input" value={e.category} onChange={(x) => setE({ ...e, category: x.target.value })}>{EXP_CATS.map((c) => <option key={c}>{c}</option>)}</select>
-          <select className="input" value={e.payer} onChange={(x) => setE({ ...e, payer: x.target.value })}>{trip.travelers.map((p) => <option key={p}>{p}</option>)}<option value="משותף">משותף</option></select>
           <select className="input" value={e.date} onChange={(x) => setE({ ...e, date: x.target.value })}>{trip.days.map((d) => <option key={d.date} value={d.date}>{dayLabel(d.date).short}</option>)}<option value="before">לפני הטיול</option></select>
+        </div>
+        <div className="grid grid-cols-2 rounded-xl bg-forest/5 p-1 text-sm dark:bg-white/5">
+          <button type="button" className={`rounded-lg py-2 ${e.shared ? 'bg-white font-medium shadow dark:bg-white/10' : 'text-charcoal/60'}`} onClick={() => setE({ ...e, shared: true })}>משותף (חצי-חצי)</button>
+          <button type="button" className={`rounded-lg py-2 ${!e.shared ? 'bg-white font-medium shadow dark:bg-white/10' : 'text-charcoal/60'}`} onClick={() => setE({ ...e, shared: false })}>אישי של {e.payer}</button>
         </div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-5 accent-forest" checked={!!e.prepaid} onChange={(x) => setE({ ...e, prepaid: x.target.checked })} /> שולם מראש</label>
         <div className="flex gap-2"><button className="btn-primary flex-1">{editing ? 'עדכון' : 'הוספה'}</button>{editing && <button type="button" className="btn-ghost" onClick={() => setE(blank())}>ביטול</button>}</div>
       </form>
+
+      {sharedList.length > 0 && trip.travelers.length > 1 && (
+        <Section title="קיזוז">
+          <div className="card p-4">
+            {Math.abs(debtor[1]) < 0.5 ? <p className="text-lg font-semibold">מאוזנים ✓</p> : <p className="text-lg"><b>{debtor[0]}</b> חייב/ת ל<b>{creditor[0]}</b> <span className="text-2xl font-bold text-burgundy">€{Math.abs(debtor[1]).toFixed(2)}</span>{trip.ilsRate ? <span className="text-sm text-charcoal/55"> (₪{(Math.abs(debtor[1]) * trip.ilsRate).toFixed(0)})</span> : null}</p>}
+            <div className="mt-2 grid grid-cols-2 gap-2 text-xs text-charcoal/60 dark:text-cream/60">{net.map(([p]) => <span key={p}>{p} שילם/ה במשותף: €{sharedList.filter((x) => x.payer === p).reduce((s2, x) => s2 + eur(x), 0).toFixed(0)}</span>)}</div>
+            <p className="mt-2 text-[11px] text-charcoal/50">מחושב רק על הוצאות שסומנו "משותף", חצי-חצי.{ilsMissing ? ' יש הוצאות בשקלים בלי שער – הזינו שער למטה.' : ''}</p>
+          </div>
+        </Section>
+      )}
 
       <Section title="לפי יום">
         <div className="card space-y-2 p-4">
@@ -165,7 +189,7 @@ export function Budget() {
         <div className="card divide-y divide-black/5 dark:divide-white/5">
           {trip.expenses.map((x) => (
             <div key={x.id} className="flex items-center gap-2 px-4 py-2.5 text-sm">
-              <button className="min-w-0 flex-1 text-start" onClick={() => { setE(x); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><span className="block truncate font-medium">{x.title}{x.prepaid ? ' · מראש' : ''}</span><span className="text-xs text-charcoal/50">{x.date === 'before' ? 'לפני' : dayLabel(x.date).short} · {x.category} · {x.payer}</span></button>
+              <button className="min-w-0 flex-1 text-start" onClick={() => { setE(x); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><span className="block truncate font-medium">{x.title}{x.prepaid ? ' · מראש' : ''}</span><span className="text-xs text-charcoal/50">{x.date === 'before' ? 'לפני' : dayLabel(x.date).short} · {x.category} · שילם/ה {x.payer} · {x.shared ? 'משותף' : 'אישי'}</span></button>
               <span className="tabular-nums">{x.currency === 'EUR' ? '€' : '₪'}{x.amount}</span>
               <button className="text-charcoal/30" onClick={() => update((t) => { t.expenses = t.expenses.filter((y) => y.id !== x.id); }, 'נמחק')} aria-label="מחיקה"><Trash2 size={15} /></button>
             </div>

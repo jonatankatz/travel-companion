@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Camera, Download, ExternalLink, FileText, Maximize, Navigation, Paperclip, Pencil, Plus, Trash2, Upload, Cloud, HardDrive } from 'lucide-react';
+import { Sparkles, Camera, Download, ExternalLink, FileText, Maximize, Navigation, Paperclip, Pencil, Plus, Trash2, Upload, Cloud, HardDrive } from 'lucide-react';
 import type { DocMeta, Reservation, ResStatus } from '../types';
 import { newId, useStore, useTrip } from '../store';
-import { Badge, Field, PageTitle, Section, Sheet, STATUS, VERIF, download } from '../components/ui';
+import { Badge, Field, PageTitle, Sheet, STATUS, VERIF, download } from '../components/ui';
 import { ALLOWED, MAX_BYTES, deleteFile, isLocal, loadFile, saveFile } from '../lib/docs';
 import { gDir } from '../lib/maps';
 import { dayLabel } from '../lib/time';
@@ -17,6 +17,9 @@ export default function Wallet() {
   const [isNew, setIsNew] = useState(false);
   const [viewDoc, setViewDoc] = useState<DocMeta | null>(null);
   const [upFor, setUpFor] = useState<string | undefined | null>(null);
+  const [kind, setKind] = useState<Reservation['kind'] | 'all'>('all');
+  const [docCat, setDocCat] = useState<string>('all');
+  const kinds = ORDER.filter((k) => trip.reservations.some((r) => r.kind === k));
 
   return (
     <div className="fade-up">
@@ -27,19 +30,31 @@ export default function Wallet() {
 
       {tab === 'res' ? (
         <>
-          {ORDER.filter((k) => trip.reservations.some((r) => r.kind === k)).map((k) => (
-            <Section key={k} title={KIND_HE[k]}>
-              <div className="space-y-3">{trip.reservations.filter((r) => r.kind === k).map((r) => <ResCard key={r.id} r={r} onEdit={() => { setIsNew(false); setEdit(r); }} onDoc={setViewDoc} onUpload={() => setUpFor(r.id)} />)}</div>
-            </Section>
-          ))}
-          <button className="btn-primary mt-5 w-full" onClick={() => { setIsNew(true); setEdit({ id: newId('res'), kind: 'restaurant', title: '', status: 'pending', details: [], docIds: [], verification: 'confirmed' }); }}><Plus size={18} /> הזמנה חדשה</button>
+          <div className="sticky top-0 z-20 -mx-4 mt-3 flex gap-2 overflow-x-auto bg-cream/90 px-4 py-2 backdrop-blur no-scrollbar dark:bg-[#0f1714]/90">
+            {(['all', ...kinds] as const).map((k) => (
+              <button key={k} onClick={() => setKind(k)} className={`btn shrink-0 min-h-9 px-3 text-sm ${kind === k ? 'bg-forest text-cream' : 'bg-white text-charcoal dark:bg-white/5 dark:text-cream'}`}>
+                {k === 'all' ? 'הכול' : KIND_HE[k]} <span className="opacity-60">{k === 'all' ? trip.reservations.length : trip.reservations.filter((r) => r.kind === k).length}</span>
+              </button>
+            ))}
+          </div>
+          <div className="mt-3 space-y-3">
+            {trip.reservations.filter((r) => kind === 'all' || r.kind === kind).sort((a, b) => ((a.date ?? '') + (a.time ?? '')).localeCompare((b.date ?? '') + (b.time ?? ''))).map((r) => <ResCard key={r.id} r={r} onEdit={() => { setIsNew(false); setEdit(r); }} onDoc={setViewDoc} onUpload={() => setUpFor(r.id)} />)}
+          </div>
+          <button className="btn-primary mt-5 w-full" onClick={() => { setIsNew(true); setEdit({ id: newId('res'), kind: kind === 'all' ? 'restaurant' : kind, title: '', status: 'pending', details: [], docIds: [], verification: 'confirmed' }); }}><Plus size={18} /> הזמנה חדשה</button>
         </>
       ) : (
         <>
           <button className="btn-primary mt-4 w-full" onClick={() => setUpFor(undefined)}><Upload size={18} /> העלאת מסמך</button>
           <p className="mt-2 px-1 text-xs text-charcoal/55 dark:text-cream/55">PDF, JPG, PNG או WEBP עד 4MB. הקבצים נשמרים במכשיר{useStore.getState().settings.cloud ? ' ומסונכרנים לענן הפרטי שלכם' : ' בלבד (הפעילו סנכרון בהגדרות כדי לשתף בין הטלפונים)'}.</p>
+          {trip.documents.length > 0 && (
+            <div className="mt-3 flex gap-2 overflow-x-auto no-scrollbar">
+              {[['all', 'הכול'] as const, ...CATS.filter(([k]) => trip.documents.some((d) => d.category === k))].map(([k, he]) => (
+                <button key={k} onClick={() => setDocCat(k)} className={`btn shrink-0 min-h-9 px-3 text-sm ${docCat === k ? 'bg-forest text-cream' : 'bg-white dark:bg-white/5'}`}>{he}</button>
+              ))}
+            </div>
+          )}
           <div className="mt-4 space-y-2">
-            {trip.documents.map((d) => <DocRow key={d.id} d={d} onOpen={() => setViewDoc(d)} />)}
+            {trip.documents.filter((d) => docCat === 'all' || d.category === docCat).map((d) => <DocRow key={d.id} d={d} onOpen={() => setViewDoc(d)} />)}
             {!trip.documents.length && <p className="py-8 text-center text-charcoal/50">עוד לא הועלו מסמכים</p>}
           </div>
         </>
@@ -148,6 +163,8 @@ function Uploader({ reservationId, onClose, replace }: { reservationId?: string;
   const [notes, setNotes] = useState(replace?.notes ?? '');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [ai, setAi] = useState<{ state: 'idle' | 'busy' | 'done'; summary?: string; details?: { label: string; value: string }[]; date?: string; time?: string }>({ state: 'idle' });
+  const [applyDetails, setApplyDetails] = useState(true);
   const cam = useRef<HTMLInputElement>(null), pick = useRef<HTMLInputElement>(null);
 
   const choose = (f?: File) => {
@@ -156,6 +173,24 @@ function Uploader({ reservationId, onClose, replace }: { reservationId?: string;
     if (!ALLOWED.includes(f.type)) return setErr('סוג קובץ לא נתמך. אפשר PDF, JPG, PNG או WEBP.');
     if (f.size > MAX_BYTES) return setErr(`הקובץ גדול מדי (${(f.size / 1048576).toFixed(1)}MB). המקסימום 4MB – אפשר לצלם מסך במקום.`);
     setFile(f); if (!title) setTitle(f.name.replace(/\.\w+$/, ''));
+    setAi({ state: 'idle' });
+  };
+  const autoDetect = async () => {
+    if (!file) return;
+    if (file.size > 3 * 1024 * 1024) return setErr('לזיהוי אוטומטי הקובץ צריך להיות עד 3MB. אפשר למלא ידנית או לצלם מסך של העמוד הרלוונטי.');
+    setErr(''); setAi({ state: 'busy' });
+    try {
+      const data = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(file); });
+      if (!navigator.onLine) throw new Error('אין חיבור לאינטרנט');
+      const resp = await fetch('/api/extract', { method: 'POST', headers: { 'content-type': 'application/json', 'x-trip-passcode': useStore.getState().settings.passcode }, body: JSON.stringify({ data, mime: file.type, reservations: trip.reservations.map((r) => ({ id: r.id, title: r.title, kind: r.kind, date: r.date })) }) });
+      const out = await resp.json().catch(() => ({ error: `HTTP ${resp.status}` }));
+      if (!resp.ok) throw new Error(out.error ?? `HTTP ${resp.status}`);
+      if (out.title) setTitle(out.title);
+      if (out.category) setCat(out.category);
+      if (out.reservationId) setResId(out.reservationId);
+      if (out.ref) setRef(out.ref);
+      setAi({ state: 'done', summary: out.summary, details: (out.details ?? []).filter((d: { value: string }) => d.value), date: out.date, time: out.time });
+    } catch (e) { setAi({ state: 'idle' }); setErr('הזיהוי נכשל: ' + (e as Error).message + '. אפשר למלא ידנית.'); }
   };
   const save = async () => {
     if (!file && !replace) return setErr('לא נבחר קובץ');
@@ -170,7 +205,16 @@ function Uploader({ reservationId, onClose, replace }: { reservationId?: string;
         if (i >= 0) t.documents[i] = meta; else t.documents.push(meta);
         for (const r of t.reservations) r.docIds = r.docIds.filter((x) => x !== id);
         const r = t.reservations.find((x) => x.id === resId);
-        if (r) { r.docIds.push(id); if (ref && !r.ref) r.ref = ref; }
+        if (r) {
+          r.docIds.push(id);
+          if (ref && !r.ref) r.ref = ref;
+          // never overwrite: only add facts the reservation doesn't have yet
+          if (applyDetails && ai.details) for (const d of ai.details) {
+            const ex = r.details.find((x) => x.label === d.label);
+            if (!ex) r.details.push(d);
+            else if (/ממתין|לא הוזן|לא אומת|^$/.test(ex.value)) ex.value = d.value;
+          }
+        }
       }, where === 'cloud' ? 'המסמך נשמר ומסונכרן' : 'המסמך נשמר במכשיר');
       onClose();
     } catch (e) { setErr('השמירה נכשלה: ' + (e as Error).message); } finally { setBusy(false); }
@@ -185,6 +229,26 @@ function Uploader({ reservationId, onClose, replace }: { reservationId?: string;
           <button className="btn-ghost min-h-16 flex-col gap-1" onClick={() => pick.current?.click()}><Upload /> בחירת קובץ</button>
         </div>
         {file && <p className="rounded-xl bg-sage/20 p-2 text-sm">✓ {file.name} · {(file.size / 1024).toFixed(0)}KB</p>}
+        {file && ai.state !== 'done' && (
+          <div className="rounded-2xl border border-gold/40 bg-gold/10 p-3">
+            <button className="btn w-full bg-gold/30 text-[#5c4520]" onClick={autoDetect} disabled={ai.state === 'busy'}>
+              <Sparkles size={17} className={ai.state === 'busy' ? 'animate-pulse' : ''} /> {ai.state === 'busy' ? 'קורא את המסמך…' : 'זיהוי וסיווג אוטומטי'}
+            </button>
+            <p className="mt-1.5 text-[11px] text-charcoal/60">המסמך יישלח ל-Claude רק אם תלחצו. הוא ממלא את השדות, ואתם בודקים לפני השמירה.</p>
+          </div>
+        )}
+        {ai.state === 'done' && (
+          <div className="rounded-2xl bg-gold/10 p-3 text-sm">
+            <p className="font-medium"><Sparkles size={14} className="inline text-gold" /> {ai.summary || 'זוהה'}</p>
+            {!!ai.details?.length && (
+              <>
+                <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">{ai.details.map((d, i) => <div key={i} className="contents"><dt className="text-charcoal/55">{d.label}</dt><dd>{d.value}</dd></div>)}</dl>
+                {resId && <label className="mt-2 flex items-center gap-2 text-xs"><input type="checkbox" className="size-4 accent-forest" checked={applyDetails} onChange={(e) => setApplyDetails(e.target.checked)} /> להוסיף את הפרטים החסרים להזמנה (לא דורס פרטים קיימים)</label>}
+              </>
+            )}
+            <p className="mt-1 text-[11px] text-charcoal/50">נוצר ע״י AI – בדקו את השדות למטה לפני השמירה.</p>
+          </div>
+        )}
         {err && <p className="rounded-xl bg-burgundy/10 p-2 text-sm text-burgundy">{err}</p>}
         <Field label="כותרת"><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
         <div className="grid grid-cols-2 gap-2">

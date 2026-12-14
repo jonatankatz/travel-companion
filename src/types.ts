@@ -80,7 +80,7 @@ export interface DocMeta {
 export interface ChecklistItem { id: string; text: string; done: boolean; category?: string; due?: string; }
 export interface Expense {
   id: string; date: string; title: string; amount: number; currency: 'EUR' | 'ILS';
-  category: string; payer: string; prepaid?: boolean; notes?: string;
+  category: string; payer: string; shared?: boolean; prepaid?: boolean; notes?: string;
 }
 export interface ShoppingItem {
   id: string; brand?: string; name: string; store?: string; address?: string; url?: string;
