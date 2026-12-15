@@ -24,9 +24,10 @@ export default defineConfig({
       },
       workbox: {
         navigateFallbackDenylist: [/^\/api\//],
+        cleanupOutdatedCaches: true,
         runtimeCaching: [
           { urlPattern: ({ url }) => url.origin.includes('fonts.g'), handler: 'CacheFirst', options: { cacheName: 'fonts', expiration: { maxEntries: 30 } } },
-          { urlPattern: ({ url }) => url.hostname.endsWith('basemaps.cartocdn.com'), handler: 'CacheFirst', options: { cacheName: 'tiles', expiration: { maxEntries: 800, maxAgeSeconds: 60 * 60 * 24 * 30 } } },
+          { urlPattern: ({ url }) => url.hostname.endsWith('basemaps.cartocdn.com') && url.searchParams.has('key'), handler: 'CacheFirst', options: { cacheName: 'tiles', expiration: { maxEntries: 800, maxAgeSeconds: 60 * 60 * 24 * 30 } } },
           { urlPattern: ({ url }) => url.hostname === 'api.open-meteo.com', handler: 'NetworkFirst', options: { cacheName: 'weather' } },
         ],
       },

@@ -8,10 +8,27 @@ import { CAT } from './ui';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 // CARTO basemap key is browser-visible by design (tiles load in the browser). Set VITE_CARTO_KEY in Vercel.
-const CARTO_KEY = import.meta.env.VITE_CARTO_KEY as string | undefined;
-const TILE_URL = CARTO_KEY
-  ? `https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(CARTO_KEY)}`
+// Build-time key first; otherwise read it at runtime from /api/config (works without a rebuild).
+const BUILD_KEY = (import.meta.env.VITE_CARTO_KEY as string | undefined) || '';
+const tileUrl = (key: string) => key
+  ? `https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(key)}`
   : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+let keyPromise: Promise<string> | null = null;
+function loadKey(): Promise<string> {
+  if (BUILD_KEY) return Promise.resolve(BUILD_KEY);
+  const cached = () => { try { return localStorage.getItem('carto-key') ?? ''; } catch { return ''; } };
+  keyPromise ??= fetch('/api/config', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : Promise.reject())).then((j: { cartoKey?: string }) => {
+    const k = j.cartoKey ?? '';
+    try { localStorage.setItem('carto-key', k); } catch { /* ignore */ }
+    return k;
+  }).catch(cached); // offline: use the last key we saw
+  return keyPromise;
+}
+function useCartoKey() {
+  const [key, setKey] = useState<string | null>(BUILD_KEY || null);
+  useEffect(() => { if (!BUILD_KEY) loadKey().then(setKey); }, []);
+  return key;
+}
 
 const iconCache = new Map<string, L.DivIcon>();
 function pin(color: string, Icon: typeof CAT.other.icon, key: string, done?: boolean) {
@@ -39,6 +56,7 @@ export function TripMap({ activities, places = [], height = '50dvh', onSelect, s
 }) {
   const trip = useTrip();
   const [full, setFull] = useState(false);
+  const cartoKey = useCartoKey();
   const [me, setMe] = useState<[number, number] | null>(null);
   const [locErr, setLocErr] = useState('');
   const pts = useMemo(() => activities.filter((a) => a.lat != null && a.lng != null && a.tz !== 'Asia/Jerusalem'), [activities]);
@@ -53,7 +71,7 @@ export function TripMap({ activities, places = [], height = '50dvh', onSelect, s
     <div className={full ? 'fixed inset-0 z-[900] bg-cream p-2 pt-[max(env(safe-area-inset-top),8px)] dark:bg-[#0f1714]' : 'relative'}>
       <div className="relative" style={{ height: full ? '100%' : height }}>
         <MapContainer center={[40.4168, -3.7038]} zoom={14} className="size-full" zoomControl={false}>
-          <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>' url={TILE_URL} />
+          {cartoKey !== null && <TileLayer key={cartoKey} attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>' url={tileUrl(cartoKey)} />}
           <Fit pts={fitPts.length ? fitPts : [[40.4168, -3.7038]]} />
           <Resize dep={full} />
           {trip.home.lat != null && <Marker position={[trip.home.lat, trip.home.lng!]} icon={homeIcon}><Popup>{trip.home.name}<br />{trip.home.address}</Popup></Marker>}
