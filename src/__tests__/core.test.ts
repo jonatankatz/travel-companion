@@ -77,3 +77,21 @@ describe('maps', () => {
     expect(dayRouteUrl(t.activities.filter((a) => a.date === '2026-12-19'), t.home.address)).toContain('waypoints=');
   });
 });
+
+import { applySlot } from '../lib/plan';
+describe('flexible slot', () => {
+  it('places a flexible activity after the chosen one and pushes later non-fixed items', () => {
+    const t = madridTrip();
+    const day = '2026-12-19';
+    t.activities.push({ id: 'new', date: day, order: 99, title: 'Prado', category: 'landmark', priority: 'normal', verification: 'proposed', flexible: true, durationMin: 60 });
+    const retiro = t.activities.find((a) => a.date === day && a.title.includes('Retiro'))!; // 11:15–12:45
+    const akiro = t.activities.find((a) => a.date === day && a.title.includes('Akiro'))!; // 13:00
+    const rural = t.activities.find((a) => a.date === day && a.title.includes('RURAL'))!; // fixed 20:30
+    applySlot(t, 'new', { start: '12:45', end: '13:45', afterActivityId: retiro.id }, true);
+    const n = t.activities.find((a) => a.id === 'new')!;
+    expect(n.flexible).toBe(false);
+    expect(n.order).toBe(retiro.order + 1);
+    expect(akiro.start).toBe('13:45');
+    expect(rural.start).toBe('20:30');
+  });
+});

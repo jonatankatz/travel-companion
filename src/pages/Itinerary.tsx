@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { DndContext, PointerSensor, TouchSensor, KeyboardSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { AlertTriangle, ArrowDownUp, Check, GripVertical, Lock, Map as MapIcon, Navigation, Plus, Route, Download } from 'lucide-react';
+import { AlertTriangle, ArrowDownUp, Check, GripVertical, Lock, Map as MapIcon, Navigation, Plus, Route, Download, Pencil, Sparkles, Trash2, Clock } from 'lucide-react';
+import { QuickAdd } from '../components/QuickAdd';
+import { Recommend } from '../components/Recommend';
 import type { Activity } from '../types';
 import { useStore, useTrip } from '../store';
 import { Badge, CatIcon, download } from '../components/ui';
 import { ActivityDetail } from '../components/ActivityDetail';
-import { ActivityEditor, blankActivity } from '../components/ActivityEditor';
 import { dayLabel, nowParts, toMin } from '../lib/time';
 import { dayWarnings, deadlineWarnings } from '../lib/conflicts';
 import { actQuery, dayRouteUrl, gDir } from '../lib/maps';
@@ -26,11 +27,15 @@ export default function Itinerary() {
   const initial = trip.days.some((d) => d.date === today) ? today : (sessionStorage.getItem('day') ?? trip.days[0]?.date);
   const [date, setDate] = useState(initial);
   const [open, setOpen] = useState<Activity | null>(null);
-  const [adding, setAdding] = useState<Activity | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [editMode, setEditMode] = useState(false);
+  const [rec, setRec] = useState<string | null>(null);
   const [view, setView] = useState<'list' | 'map'>('list');
   const wx = useWeather();
   const day = trip.days.find((d) => d.date === date) ?? trip.days[0];
-  const acts = useMemo(() => sortedDay(trip.activities, day.date), [trip.activities, day.date]);
+  const all = useMemo(() => sortedDay(trip.activities, day.date), [trip.activities, day.date]);
+  const flex = all.filter((a) => a.flexible && !a.start);
+  const acts = all.filter((a) => !(a.flexible && !a.start));
   const warnings = [...dayWarnings(acts, trip), ...deadlineWarnings(acts, trip)];
   const wmap = new Map(warnings.map((w) => [w.id, w]));
   const idx = trip.days.findIndex((d) => d.date === day.date);
@@ -98,6 +103,7 @@ export default function Itinerary() {
         </div>
 
         <div className="mt-3 flex gap-2 overflow-x-auto no-scrollbar">
+          <button className={`btn shrink-0 text-sm ${editMode ? 'bg-burgundy text-cream' : 'bg-forest/5 text-forest dark:text-cream'}`} onClick={() => { setEditMode(!editMode); setView('list'); }}><Pencil size={16} /> {editMode ? 'סיום עריכה' : 'עריכה מהירה'}</button>
           <button className="btn-ghost shrink-0 text-sm" onClick={() => setView(view === 'list' ? 'map' : 'list')}><MapIcon size={16} /> {view === 'list' ? 'מפת היום' : 'ציר זמן'}</button>
           <a className="btn-ghost shrink-0 text-sm" href={dayRouteUrl(acts.filter((a) => a.tz !== 'Asia/Jerusalem' && a.category !== 'flight'), trip.home.address)} target="_blank" rel="noopener"><Navigation size={16} /> מסלול ב-Google Maps</a>
           <button className="btn-ghost shrink-0 text-sm" onClick={sortByTime}><ArrowDownUp size={16} /> מיון לפי שעה</button>
@@ -114,20 +120,35 @@ export default function Itinerary() {
           </div>
         )}
 
+        {flex.length > 0 && (
+          <div className="mt-3 rounded-3xl border border-dashed border-gold/60 bg-gold/10 p-3">
+            <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-[#5c4520] dark:text-gold"><Clock size={15} /> שעה גמישה – עוד לא שובץ ({flex.length})</p>
+            <div className="space-y-2">
+              {flex.map((a) => (
+                <div key={a.id} className="card flex items-center gap-2 p-2.5">
+                  <button className="flex min-w-0 flex-1 items-center gap-2 text-start" onClick={() => setOpen(a)}><CatIcon c={a.category} size={15} /><span className="min-w-0"><span className="block truncate font-medium">{a.title}</span><span className="text-xs text-charcoal/55">{a.durationMin ?? 60} דק׳{a.place && a.place !== a.title ? ` · ${a.place}` : ''}</span></span></button>
+                  <button className="btn min-h-9 shrink-0 bg-gold/30 px-3 text-sm text-[#5c4520]" onClick={() => setRec(a.id)}><Sparkles size={15} /> שעה מומלצת</button>
+                  <button className="grid size-9 shrink-0 place-items-center rounded-full text-charcoal/40" onClick={() => update((t) => { t.activities = t.activities.filter((x) => x.id !== a.id); }, 'נמחק')} aria-label="מחיקה"><Trash2 size={15} /></button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {view === 'map' ? (
           <div className="mt-3"><TripMap activities={acts} height="60dvh" onSelect={setOpen} showRoute /></div>
         ) : (
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
             <SortableContext items={acts.map((a) => a.id)} strategy={verticalListSortingStrategy}>
               <ol className="relative mt-4 space-y-2.5 before:absolute before:top-2 before:bottom-2 before:start-[27px] before:w-px before:bg-forest/15">
-                {acts.map((a) => <Row key={a.id} a={a} warn={!!wmap.get(a.id)} onOpen={() => setOpen(a)} isNow={isNow(a, now, trip.timezone)} />)}
+                {acts.map((a) => <Row key={a.id} a={a} edit={editMode} warn={!!wmap.get(a.id)} onOpen={() => setOpen(a)} isNow={isNow(a, now, trip.timezone)} />)}
               </ol>
             </SortableContext>
           </DndContext>
         )}
         {acts.length === 0 && <p className="py-10 text-center text-charcoal/50">אין עדיין פעילויות ביום הזה</p>}
 
-        <button className="btn-primary mt-4 w-full" onClick={() => setAdding(blankActivity(day.date, (acts.at(-1)?.order ?? 0) + 1))}><Plus size={18} /> הוספת פעילות</button>
+        <button className="btn-primary mt-4 w-full" onClick={() => setAdding(true)}><Plus size={18} /> הוספה ללו״ז</button>
 
         <div className="card mt-4 p-4">
           <label className="label">הערות ליום</label>
@@ -138,7 +159,8 @@ export default function Itinerary() {
       </div>
 
       {open && <ActivityDetail act={open} onClose={() => setOpen(null)} />}
-      {adding && <ActivityEditor act={adding} isNew onClose={() => setAdding(null)} />}
+      {adding && <QuickAdd date={day.date} onClose={() => setAdding(false)} />}
+      {rec && <Recommend id={rec} onClose={() => setRec(null)} />}
     </div>
   );
 }
@@ -149,12 +171,28 @@ function isNow(a: Activity, now: { date: string; time: string }, tz: string) {
   return n >= toMin(a.start) && n < (a.end ? toMin(a.end) : toMin(a.start) + 30);
 }
 
-function Row({ a, warn, onOpen, isNow }: { a: Activity; warn: boolean; onOpen: () => void; isNow: boolean }) {
+function Row({ a, warn, onOpen, isNow, edit }: { a: Activity; warn: boolean; onOpen: () => void; isNow: boolean; edit?: boolean }) {
   const trip = useTrip();
   const update = useStore((s) => s.update);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: a.id });
   const res = trip.reservations.find((r) => r.id === a.reservationId);
   const q = actQuery(a);
+  const patch = (p: Partial<Activity>, msg?: string) => update((t) => { const x = t.activities.find((y) => y.id === a.id); if (x) Object.assign(x, p); }, msg);
+  if (edit) return (
+    <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 30 : undefined }} className="card flex items-center gap-2 p-2.5">
+      <button {...attributes} {...listeners} className="grid h-11 w-7 shrink-0 cursor-grab touch-none place-items-center text-charcoal/40" aria-label="גרירה"><GripVertical size={20} /></button>
+      <div className="min-w-0 flex-1 space-y-1.5">
+        <input className="input py-1.5 text-[15px] font-medium" defaultValue={a.title} onBlur={(e) => e.target.value.trim() && e.target.value !== a.title && patch({ title: e.target.value.trim() })} />
+        <div className="flex items-center gap-1.5" dir="ltr">
+          <input type="time" className="input w-[6.6rem] py-1 text-sm" value={a.start ?? ''} disabled={a.fixed} onChange={(e) => patch({ start: e.target.value || undefined, flexible: false })} aria-label="התחלה" />
+          <span className="text-charcoal/40">–</span>
+          <input type="time" className="input w-[6.6rem] py-1 text-sm" value={a.end ?? ''} disabled={a.fixed} onChange={(e) => patch({ end: e.target.value || undefined })} aria-label="סיום" />
+          {a.fixed && <Lock size={14} className="text-burgundy" />}
+        </div>
+      </div>
+      <button className="grid size-10 shrink-0 place-items-center rounded-full bg-burgundy/10 text-burgundy" onClick={() => { if (a.fixed && !window.confirm('זו הזמנה/טיסה קבועה. למחוק בכל זאת?')) return; update((t) => { t.activities = t.activities.filter((x) => x.id !== a.id); }, `"${a.title}" נמחק`); }} aria-label="מחיקה"><Trash2 size={17} /></button>
+    </li>
+  );
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 30 : undefined }}
       className={`relative flex items-stretch gap-2 ${isDragging ? 'opacity-90' : ''}`}>

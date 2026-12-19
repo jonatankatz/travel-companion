@@ -31,6 +31,8 @@ export interface Activity {
   alternatives?: string;
   verification: Verification;
   travelMode?: 'walking' | 'driving' | 'transit';
+  flexible?: boolean; // no fixed time yet – waiting for a recommended slot
+  durationMin?: number;
   docIds?: string[];
 }
 

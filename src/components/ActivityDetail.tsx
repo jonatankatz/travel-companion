@@ -6,6 +6,7 @@ import { actQuery, gDir, gSearch } from '../lib/maps';
 import { Badge, CAT, CatIcon, Sheet, VERIF } from './ui';
 import { ActivityEditor } from './ActivityEditor';
 import { Guide } from './Guide';
+import { Recommend } from './Recommend';
 import { fromMin, toMin, dayLabel } from '../lib/time';
 
 const GUIDE_CATS = ['landmark', 'park', 'christmas', 'market', 'neighborhood'];
@@ -16,6 +17,7 @@ export function ActivityDetail({ act, onClose }: { act: Activity; onClose: () =>
   const a = trip.activities.find((x) => x.id === act.id) ?? act;
   const [edit, setEdit] = useState(false);
   const [guide, setGuide] = useState(false);
+  const [rec, setRec] = useState(false);
   const res = trip.reservations.find((r) => r.id === a.reservationId);
   const q = actQuery(a);
   const patch = (p: Partial<Activity>, msg?: string) => update((t) => { const x = t.activities.find((y) => y.id === a.id); if (x) Object.assign(x, p); }, msg);
@@ -30,6 +32,7 @@ export function ActivityDetail({ act, onClose }: { act: Activity; onClose: () =>
   }, `ההמשך הוזז ב-${mins > 0 ? '+' : ''}${mins} דק׳ (פריטים קבועים לא זזו)`);
 
   if (edit) return <ActivityEditor act={a} onClose={() => setEdit(false)} />;
+  if (rec) return <Recommend id={a.id} onClose={() => setRec(false)} />;
   if (guide) return <Guide place={a.place ?? a.title} lat={a.lat} lng={a.lng} onClose={() => setGuide(false)} />;
 
   return (
@@ -74,6 +77,7 @@ export function ActivityDetail({ act, onClose }: { act: Activity; onClose: () =>
             ))}
           </div>
         </div>
+        {!a.fixed && <button className="btn w-full bg-gold/25 text-[#5c4520] dark:text-gold" onClick={() => setRec(true)}><Sparkles size={18} /> {a.start ? 'למצוא שעה טובה יותר לפי המסלול' : 'שעה מומלצת לפי המסלול ושעות הפתיחה'}</button>}
         <button className="btn-ghost w-full" onClick={() => setEdit(true)}><Pencil size={18} /> עריכה מלאה</button>
       </div>
     </Sheet>
