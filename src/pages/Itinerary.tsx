@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { DndContext, PointerSensor, TouchSensor, KeyboardSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
+import { DndContext, MouseSensor, TouchSensor, KeyboardSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { AlertTriangle, ArrowDownUp, Check, GripVertical, Lock, Map as MapIcon, Navigation, Plus, Route, Download, Pencil, Sparkles, Trash2, Clock } from 'lucide-react';
@@ -38,7 +38,6 @@ export default function Itinerary() {
   const acts = all.filter((a) => !(a.flexible && !a.start));
   const warnings = [...dayWarnings(acts, trip), ...deadlineWarnings(acts, trip)];
   const wmap = new Map(warnings.map((w) => [w.id, w]));
-  const idx = trip.days.findIndex((d) => d.date === day.date);
   const w = wx?.days.find((x) => x.date === day.date);
   const now = nowParts(trip.timezone);
 
@@ -46,21 +45,10 @@ export default function Itinerary() {
   const tabs = useRef<HTMLDivElement>(null);
   useEffect(() => { tabs.current?.querySelector('[data-active="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }, [date]);
 
-  // swipe between days
-  const touch = useRef<{ x: number; y: number } | null>(null);
-  const onTouchStart = (e: React.TouchEvent) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; };
-  const onTouchEnd = (e: React.TouchEvent) => {
-    if (!touch.current) return;
-    const dx = e.changedTouches[0].clientX - touch.current.x, dy = e.changedTouches[0].clientY - touch.current.y;
-    touch.current = null;
-    if (Math.abs(dx) < 70 || Math.abs(dy) > 50) return;
-    const next = idx + (dx > 0 ? 1 : -1); // RTL: swipe right → next day
-    if (trip.days[next]) setDate(trip.days[next].date);
-  };
-
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 6 } }),
+    // Drag only after a long press (touch) or a deliberate drag (mouse), so taps and scrolling never reorder.
+    useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 450, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
   const onDragEnd = (e: DragEndEvent) => {
@@ -75,7 +63,7 @@ export default function Itinerary() {
   }, 'מוין לפי שעה');
 
   return (
-    <div onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+    <div>
       <div ref={tabs} className="sticky top-0 z-20 -mx-4 flex gap-2 overflow-x-auto bg-cream/90 px-4 py-3 backdrop-blur no-scrollbar dark:bg-[#0f1714]/90">
         {trip.days.map((d, i) => {
           const l = dayLabel(d.date), active = d.date === day.date;
@@ -138,7 +126,7 @@ export default function Itinerary() {
         {view === 'map' ? (
           <div className="mt-3"><TripMap activities={acts} height="60dvh" onSelect={setOpen} showRoute /></div>
         ) : (
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={() => { try { navigator.vibrate?.(30); } catch { /* ignore */ } }} onDragEnd={onDragEnd}>
             <SortableContext items={acts.map((a) => a.id)} strategy={verticalListSortingStrategy}>
               <ol className="relative mt-4 space-y-2.5 before:absolute before:top-2 before:bottom-2 before:start-[27px] before:w-px before:bg-forest/15">
                 {acts.map((a) => <Row key={a.id} a={a} edit={editMode} warn={!!wmap.get(a.id)} onOpen={() => setOpen(a)} isNow={isNow(a, now, trip.timezone)} />)}
@@ -180,7 +168,7 @@ function Row({ a, warn, onOpen, isNow, edit }: { a: Activity; warn: boolean; onO
   const patch = (p: Partial<Activity>, msg?: string) => update((t) => { const x = t.activities.find((y) => y.id === a.id); if (x) Object.assign(x, p); }, msg);
   if (edit) return (
     <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 30 : undefined }} className="card flex items-center gap-2 p-2.5">
-      <button {...attributes} {...listeners} className="grid h-11 w-7 shrink-0 cursor-grab touch-none place-items-center text-charcoal/40" aria-label="גרירה"><GripVertical size={20} /></button>
+      <button {...attributes} {...listeners} onContextMenu={(e) => e.preventDefault()} className="grid h-11 w-7 shrink-0 cursor-grab touch-manipulation select-none [-webkit-touch-callout:none] place-items-center text-charcoal/40" aria-label="גרירה"><GripVertical size={20} /></button>
       <div className="min-w-0 flex-1 space-y-1.5">
         <input className="input py-1.5 text-[15px] font-medium" defaultValue={a.title} onBlur={(e) => e.target.value.trim() && e.target.value !== a.title && patch({ title: e.target.value.trim() })} />
         <div className="flex items-center gap-1.5" dir="ltr">
@@ -195,14 +183,14 @@ function Row({ a, warn, onOpen, isNow, edit }: { a: Activity; warn: boolean; onO
   );
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 30 : undefined }}
-      className={`relative flex items-stretch gap-2 ${isDragging ? 'opacity-90' : ''}`}>
+      className={`relative flex items-stretch gap-2 ${isDragging ? 'scale-[1.02] opacity-95 drop-shadow-xl' : ''}`}>
       <div className="relative z-10 flex w-14 shrink-0 flex-col items-center pt-3">
         <span className={`text-[13px] font-semibold tabular-nums ${isNow ? 'text-burgundy' : ''}`}>{a.start ?? '—'}</span>
         {a.tz === 'Asia/Jerusalem' && <span className="text-[9px] text-charcoal/50">ישראל</span>}
         <span className={`mt-1 size-2.5 rounded-full ring-4 ring-cream dark:ring-[#0f1714] ${a.done ? 'bg-sage' : isNow ? 'bg-burgundy' : a.fixed ? 'bg-burgundy/70' : 'bg-gold'}`} />
       </div>
       <div className={`card flex min-w-0 flex-1 items-center gap-2 p-3 ${a.done ? 'opacity-55' : ''} ${isNow ? 'ring-2 ring-burgundy/50' : ''} ${warn ? 'ring-2 ring-gold/60' : ''}`}>
-        <button {...attributes} {...listeners} className="-ms-1 grid h-10 w-6 shrink-0 cursor-grab touch-none place-items-center text-charcoal/30" aria-label="גרירה לשינוי סדר"><GripVertical size={18} /></button>
+        <button {...attributes} {...listeners} onContextMenu={(e) => e.preventDefault()} className="-ms-1 grid h-10 w-6 shrink-0 cursor-grab touch-manipulation select-none [-webkit-touch-callout:none] place-items-center text-charcoal/30" aria-label="גרירה לשינוי סדר"><GripVertical size={18} /></button>
         <button className="flex min-w-0 flex-1 items-center gap-3 text-start" onClick={onOpen}>
           <CatIcon c={a.category} size={16} />
           <span className="min-w-0 flex-1">
