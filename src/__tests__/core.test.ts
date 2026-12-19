@@ -95,3 +95,27 @@ describe('flexible slot', () => {
     expect(rural.start).toBe('20:30');
   });
 });
+
+import { localOptimize, applyProposal, scrambleForDemo } from '../lib/optimize';
+describe('route optimizer (local)', () => {
+  it('never moves locked items and does not lengthen walking', () => {
+    const t = madridTrip();
+    for (const d of t.days) {
+      const p = localOptimize(t, d.date);
+      for (const c of p.changes) expect(t.activities.find((a) => a.id === c.id)!.fixed).toBeFalsy();
+      if (p.beforeWalkMin != null && p.afterWalkMin != null) expect(p.afterWalkMin).toBeLessThanOrEqual(p.beforeWalkMin);
+    }
+  });
+  it('fixes a scrambled day and keeps times in order', () => {
+    const t = madridTrip();
+    const day = '2026-12-20';
+    expect(scrambleForDemo(t, day)).toBeGreaterThanOrEqual(2);
+    const p = localOptimize(t, day);
+    expect(p.changes.length).toBeGreaterThan(0);
+    expect(p.afterWalkMin!).toBeLessThan(p.beforeWalkMin!);
+    applyProposal(t, day, p, new Set(p.changes.map((c) => c.id)));
+    const after = t.activities.filter((a) => a.date === day && !a.tz).sort((a, b) => a.order - b.order);
+    for (let i = 1; i < after.length; i++) expect(after[i].start! >= after[i - 1].start!).toBe(true);
+    expect(after.find((a) => a.title.includes('Casa Lucio'))!.start).toBe('13:00');
+  });
+});

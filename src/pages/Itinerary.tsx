@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { DndContext, PointerSensor, TouchSensor, KeyboardSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { AlertTriangle, ArrowDownUp, Check, GripVertical, Lock, Map as MapIcon, Navigation, Plus, Route, Download, Pencil, Sparkles, Trash2, Clock } from 'lucide-react';
+import { AlertTriangle, ArrowDownUp, Check, GripVertical, Lock, Map as MapIcon, Navigation, Plus, Route, Download, Pencil, Sparkles, Trash2, Clock, Wand2 } from 'lucide-react';
 import { QuickAdd } from '../components/QuickAdd';
 import { Recommend } from '../components/Recommend';
+import { Optimize } from '../components/Optimize';
 import type { Activity } from '../types';
 import { useStore, useTrip } from '../store';
 import { Badge, CatIcon, download } from '../components/ui';
@@ -30,6 +31,7 @@ export default function Itinerary() {
   const [adding, setAdding] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [rec, setRec] = useState<string | null>(null);
+  const [opt, setOpt] = useState(false);
   const [view, setView] = useState<'list' | 'map'>('list');
   const wx = useWeather();
   const day = trip.days.find((d) => d.date === date) ?? trip.days[0];
@@ -104,6 +106,7 @@ export default function Itinerary() {
 
         <div className="mt-3 flex gap-2 overflow-x-auto no-scrollbar">
           <button className={`btn shrink-0 text-sm ${editMode ? 'bg-burgundy text-cream' : 'bg-forest/5 text-forest dark:text-cream'}`} onClick={() => { setEditMode(!editMode); setView('list'); }}><Pencil size={16} /> {editMode ? 'סיום עריכה' : 'עריכה מהירה'}</button>
+          <button className="btn shrink-0 bg-gold/30 text-sm text-[#5c4520] dark:text-gold" onClick={() => setOpt(true)}><Wand2 size={16} /> שיפור מסלול</button>
           <button className="btn-ghost shrink-0 text-sm" onClick={() => setView(view === 'list' ? 'map' : 'list')}><MapIcon size={16} /> {view === 'list' ? 'מפת היום' : 'ציר זמן'}</button>
           <a className="btn-ghost shrink-0 text-sm" href={dayRouteUrl(acts.filter((a) => a.tz !== 'Asia/Jerusalem' && a.category !== 'flight'), trip.home.address)} target="_blank" rel="noopener"><Navigation size={16} /> מסלול ב-Google Maps</a>
           <button className="btn-ghost shrink-0 text-sm" onClick={sortByTime}><ArrowDownUp size={16} /> מיון לפי שעה</button>
@@ -161,6 +164,7 @@ export default function Itinerary() {
       {open && <ActivityDetail act={open} onClose={() => setOpen(null)} />}
       {adding && <QuickAdd date={day.date} onClose={() => setAdding(false)} />}
       {rec && <Recommend id={rec} onClose={() => setRec(null)} />}
+      {opt && <Optimize date={day.date} onClose={() => setOpt(false)} />}
     </div>
   );
 }
