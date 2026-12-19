@@ -1,5 +1,5 @@
 {
-  "functions": { "api/guide.ts": { "maxDuration": 120 }, "api/extract.ts": { "maxDuration": 90 }, "api/plan.ts": { "maxDuration": 120 } },
+  "functions": { "api/guide.ts": { "maxDuration": 120 }, "api/extract.ts": { "maxDuration": 90 }, "api/plan.ts": { "maxDuration": 120 }, "api/optimize.ts": { "maxDuration": 180 } },
   "headers": [
     { "source": "/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }, { "key": "Referrer-Policy", "value": "no-referrer" }] }
   ]
